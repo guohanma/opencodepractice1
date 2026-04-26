@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日历备忘录</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-tertiary: #21262d;
+      --bg-card: #1c2128;
+      --text-primary: #e6edf3;
+      --text-secondary: #8b949e;
+      --text-muted: #484f58;
+      --accent: #58a6ff;
+      --accent-hover: #79c0ff;
+      --accent-glow: rgba(88, 166, 255, 0.15);
+      --border: #30363d;
+      --danger: #f85149;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: 
+        linear-gradient(180deg, rgba(13, 17, 23, 0.3) 0%, rgba(13, 17, 23, 0.2) 50%, rgba(13, 17, 23, 0.4) 100%),
+        url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1920&q=80');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      min-height: 100vh;
+      padding: 20px;
+      color: var(--text-primary);
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .calendar {
+      background: rgba(22, 27, 34, 0.4);
+      backdrop-filter: blur(8px);
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3), 0 0 40px rgba(88, 166, 255, 0.05);
+      overflow: hidden;
+      border: 1px solid rgba(48, 54, 61, 0.5);
+    }
+    .header {
+      background: linear-gradient(135deg, #1a1f2e 0%, #161b22 100%);
+      color: var(--text-primary);
+      padding: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .header h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+    }
+    .nav-btn {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      padding: 10px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: all 0.3s;
+    }
+    .nav-btn:hover {
+      background: var(--accent-glow);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      background: var(--bg-tertiary);
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .weekdays div {
+      text-align: center;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 10px;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 1px;
+      background: var(--border);
+    }
+    .day {
+      background: var(--bg-secondary);
+      min-height: 100px;
+      padding: 10px;
+      cursor: pointer;
+      transition: all 0.25s;
+      position: relative;
+    }
+    .day:hover {
+      background: var(--bg-tertiary);
+      transform: scale(1.02);
+      z-index: 1;
+    }
+    .day.other-month {
+      background: var(--bg-primary);
+      color: var(--text-muted);
+    }
+    .day.today {
+      background: var(--accent-glow);
+      border: 1px solid var(--accent);
+    }
+    .day-number {
+      font-weight: 500;
+      font-size: 0.9rem;
+      margin-bottom: 5px;
+      color: var(--text-primary);
+    }
+    .day.today .day-number {
+      color: var(--accent);
+    }
+    .memo-indicator {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    .memo-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent) 0%, #a371f7 100%);
+      box-shadow: 0 0 8px var(--accent);
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(4px);
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    .modal.active {
+      display: flex;
+    }
+    .modal-content {
+      background: rgba(22, 27, 34, 0.5);
+      backdrop-filter: blur(8px);
+      border-radius: 15px;
+      padding: 25px;
+      width: 90%;
+      max-width: 500px;
+      max-height: 80vh;
+      overflow-y: auto;
+      border: 1px solid rgba(48, 54, 61, 0.5);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-header h2 {
+      font-size: 1.3rem;
+      color: var(--text-primary);
+    }
+    .close-btn {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: color 0.2s;
+    }
+    .close-btn:hover {
+      color: var(--danger);
+    }
+    .memo-input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      resize: vertical;
+      min-height: 80px;
+      margin-bottom: 10px;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      transition: border-color 0.3s;
+    }
+    .memo-input::placeholder {
+      color: var(--text-muted);
+    }
+    .memo-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .memo-list {
+      margin-top: 15px;
+    }
+    .memo-item {
+      background: var(--bg-tertiary);
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      border: 1px solid var(--border);
+    }
+    .memo-text {
+      flex: 1;
+      word-break: break-all;
+      color: var(--text-primary);
+    }
+    .memo-delete {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 1.2rem;
+      padding: 0 5px;
+      transition: color 0.2s;
+    }
+    .memo-delete:hover {
+      color: var(--danger);
+    }
+    .add-btn {
+      background: linear-gradient(135deg, #238636 0%, #2ea043 100%);
+      color: white;
+      border: none;
+      padding: 12px 25px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 1rem;
+      width: 100%;
+      transition: all 0.3s;
+      font-weight: 500;
+    }
+    .add-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px rgba(46, 160, 67, 0.3);
+    }
+    .empty-tip {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 20px;
+    }
+    .holiday {
+      font-size: 0.7rem;
+      color: #ff6b6b;
+      margin-top: 3px;
+      font-weight: 500;
+    }
+    .holiday.major {
+      color: #f85149;
+      font-weight: 600;
+    }
+    .day.has-holiday {
+      border-left: 3px solid #f85149;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="calendar">
+      <div class="header">
+        <button class="nav-btn" id="prevBtn">&lt; 上月</button>
+        <h1 id="monthYear"></h1>
+        <button class="nav-btn" id="nextBtn">下月 &gt;</button>
+      </div>
+      <div class="weekdays">
+        <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+      </div>
+      <div class="days" id="daysContainer"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="memoModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalDate"></h2>
+        <button class="close-btn" id="closeModal">&times;</button>
+      </div>
+      <textarea class="memo-input" id="memoInput" placeholder="输入备忘录内容..."></textarea>
+      <button class="add-btn" id="addMemo">添加备忘录</button>
+      <div class="memo-list" id="memoList"></div>
+    </div>
+  </div>
+
+  <script>
+    const memos = JSON.parse(localStorage.getItem('calenderMemos') || '{}');
+    let currentDate = new Date();
+    let selectedDate = null;
+
+    const holidays = {
+      '1-1': '元旦',
+      '2-14': '情人节',
+      '3-8': '妇女节',
+      '3-12': '植树节',
+      '4-1': '愚人节',
+      '4-4': '清明节',
+      '4-5': '清明节',
+      '4-6': '清明节',
+      '5-1': '劳动节',
+      '5-2': '劳动节',
+      '5-3': '劳动节',
+      '5-4': '青年节',
+      '6-1': '儿童节',
+      '7-1': '建党节',
+      '8-1': '建军节',
+      '9-10': '教师节',
+      '10-1': '国庆节',
+      '10-2': '国庆节',
+      '10-3': '国庆节',
+      '10-4': '国庆节',
+      '10-5': '国庆节',
+      '10-6': '国庆节',
+      '10-7': '国庆节',
+      '11-11': '双十一',
+      '12-24': '平安夜',
+      '12-25': '圣诞节',
+    };
+    const majorHolidays = ['1-1', '4-4', '4-5', '4-6', '5-1', '10-1', '10-2', '10-3', '10-4', '10-5', '10-6', '10-7'];
+
+    function getHoliday(month, day) {
+      return holidays[`${month + 1}-${day}`] || null;
+    }
+
+    function isMajorHoliday(month, day) {
+      return majorHolidays.includes(`${month + 1}-${day}`);
+    }
+
+    function saveMemos() {
+      localStorage.setItem('calenderMemos', JSON.stringify(memos));
+    }
+
+    function formatDateKey(date) {
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    }
+
+    function renderCalendar() {
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      document.getElementById('monthYear').textContent = `${year}年${month + 1}月`;
+
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      const startDay = firstDay.getDay();
+      const totalDays = lastDay.getDate();
+
+      const today = new Date();
+      const todayKey = formatDateKey(today);
+
+      const daysContainer = document.getElementById('daysContainer');
+      daysContainer.innerHTML = '';
+
+      const prevLastDay = new Date(year, month, 0).getDate();
+      for (let i = startDay - 1; i >= 0; i--) {
+        const day = document.createElement('div');
+        day.className = 'day other-month';
+        day.innerHTML = `<div class="day-number">${prevLastDay - i}</div>`;
+        daysContainer.appendChild(day);
+      }
+
+      for (let i = 1; i <= totalDays; i++) {
+        const date = new Date(year, month, i);
+        const dateKey = formatDateKey(date);
+        const isToday = dateKey === todayKey;
+        const dayMemos = memos[dateKey] || [];
+        const holiday = getHoliday(month, i);
+        const isMajor = isMajorHoliday(month, i);
+
+        const day = document.createElement('div');
+        let classes = ['day'];
+        if (isToday) classes.push('today');
+        if (holiday) classes.push('has-holiday');
+        day.className = classes.join(' ');
+        day.onclick = () => openModal(date);
+
+        let memoDots = '';
+        if (dayMemos.length > 0) {
+          memoDots = `<div class="memo-indicator">${dayMemos.slice(0, 3).map(() => '<div class="memo-dot"></div>').join('')}</div>`;
+        }
+
+        let holidayHtml = '';
+        if (holiday) {
+          holidayHtml = `<div class="holiday${isMajor ? ' major' : ''}">${holiday}</div>`;
+        }
+
+        day.innerHTML = `<div class="day-number">${i}</div>${holidayHtml}${memoDots}`;
+        daysContainer.appendChild(day);
+      }
+
+      const remainingDays = 42 - (startDay + totalDays);
+      for (let i = 1; i <= remainingDays; i++) {
+        const day = document.createElement('div');
+        day.className = 'day other-month';
+        day.innerHTML = `<div class="day-number">${i}</div>`;
+        daysContainer.appendChild(day);
+      }
+    }
+
+    function openModal(date) {
+      selectedDate = date;
+      const dateKey = formatDateKey(date);
+      document.getElementById('modalDate').textContent = `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+      document.getElementById('memoInput').value = '';
+      renderMemos();
+      document.getElementById('memoModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('memoModal').classList.remove('active');
+      selectedDate = null;
+    }
+
+    function renderMemos() {
+      if (!selectedDate) return;
+      const dateKey = formatDateKey(selectedDate);
+      const dayMemos = memos[dateKey] || [];
+      const memoList = document.getElementById('memoList');
+
+      if (dayMemos.length === 0) {
+        memoList.innerHTML = '<div class="empty-tip">暂无备忘录</div>';
+        return;
+      }
+
+      memoList.innerHTML = dayMemos.map((memo, index) => `
+        <div class="memo-item">
+          <span class="memo-text">${memo}</span>
+          <button class="memo-delete" onclick="deleteMemo(${index})">&times;</button>
+        </div>
+      `).join('');
+    }
+
+    function addMemo() {
+      const text = document.getElementById('memoInput').value.trim();
+      if (!text || !selectedDate) return;
+
+      const dateKey = formatDateKey(selectedDate);
+      if (!memos[dateKey]) memos[dateKey] = [];
+      memos[dateKey].push(text);
+      saveMemos();
+      document.getElementById('memoInput').value = '';
+      renderMemos();
+      renderCalendar();
+    }
+
+    function deleteMemo(index) {
+      if (!selectedDate) return;
+      const dateKey = formatDateKey(selectedDate);
+      memos[dateKey].splice(index, 1);
+      if (memos[dateKey].length === 0) delete memos[dateKey];
+      saveMemos();
+      renderMemos();
+      renderCalendar();
+    }
+
+    document.getElementById('prevBtn').onclick = () => {
+      currentDate.setMonth(currentDate.getMonth() - 1);
+      renderCalendar();
+    };
+
+    document.getElementById('nextBtn').onclick = () => {
+      currentDate.setMonth(currentDate.getMonth() + 1);
+      renderCalendar();
+    };
+
+    document.getElementById('closeModal').onclick = closeModal;
+    document.getElementById('addMemo').onclick = addMemo;
+    document.getElementById('memoModal').onclick = (e) => {
+      if (e.target.id === 'memoModal') closeModal();
+    };
+
+    renderCalendar();
+  </script>
+</body>
+</html>
